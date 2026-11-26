@@ -23,25 +23,25 @@
 #' 
 #' Databases available from this WCS can be queried using `WCS_details(wcs = 'mukey')`.
 #' 
-#' |db        |crs        |description                   |
-#' |:---------|:----------|:-----------------------------|
-#'   |ak_ssurgo |EPSG:3338  |AK map unit keys              |
-#'   |as_ssurgo |EPSG:4326  |AS map unit keys              |
-#'   |fssurgo   |EPSG:5070  |SSURGO/STATSGO2 map unit keys |
-#'   |gnatsgo   |EPSG:5070  |gNATSGO map unit keys         |
-#'   |gssurgo   |EPSG:5070  |gSSURGO map unit keys         |
-#'   |gu_ssurgo |EPSG:4326  |GU map unit keys              |
-#'   |hi_ssurgo |EPSG:6628  |HI map unit keys              |
-#'   |mp_ssurgo |EPSG:4326  |MP map unit keys              |
-#'   |pr_ssurgo |EPSG:32161 |PR map unit keys              |
-#'   |pw_ssurgo |EPSG:4326  |PW map unit keys              |
-#'   |rss       |EPSG:5070  |RSS map unit keys             |
-#'   |statsgo   |EPSG:5070  |STATSGO2 map unit keys        |
+#' |db        |vintage |crs        |description                   |
+#' |:---------|:-------|:----------|:-----------------------------|
+#'   |ak_ssurgo |FY2027  |EPSG:3338  |AK map unit keys              |
+#'   |as_ssurgo |FY2027  |EPSG:4326  |AS map unit keys              |
+#'   |fssurgo   |FY2027  |EPSG:5070  |SSURGO/STATSGO2 map unit keys |
+#'   |gnatsgo   |FY2027  |EPSG:5070  |gNATSGO map unit keys         |
+#'   |gssurgo   |FY2027  |EPSG:5070  |gSSURGO map unit keys         |
+#'   |gu_ssurgo |FY2027  |EPSG:4326  |GU map unit keys              |
+#'   |hi_ssurgo |FY2027  |EPSG:6628  |HI map unit keys              |
+#'   |mp_ssurgo |FY2027  |EPSG:4326  |MP map unit keys              |
+#'   |pr_ssurgo |FY2027  |EPSG:32161 |PR map unit keys              |
+#'   |pw_ssurgo |FY2027  |EPSG:4326  |PW map unit keys              |
+#'   |rss       |FY2026  |EPSG:5070  |RSS map unit keys             |
+#'   |statsgo   |FY2027  |EPSG:5070  |STATSGO2 map unit keys        |
 #'   
 #' 
 #' The `fSSURGO` database is an unofficial hybrid of gSSURGO, back-filled with STATSGO2 data where SSURGO data are missing (e.b. denied access, NOTCOM, large misc. areas other than water). 
 #' 
-#' The RSS mukey grid is 10m resolution. CONUS, AK, HI, and PR mukey grids are 30m resolution. AS, GU, MP, and PW use a geographic coordinate system with a grid size of approximately 30m.
+#' The RSS mukey grid is 30m resolution. CONUS, AK, HI, and PR mukey grids are 30m resolution. AS, GU, MP, and PW use a geographic coordinate system with a grid size of approximately 30m.
 #' 
 #' 
 #' @return A `SpatRaster` (or `RasterLayer`) object containing indexed map unit keys and associated raster attribute table, or a `try-error` if the WCS request fails. Basic metadata are encoded into the resulting `SpatRaster`, accessible via `terra::metags()`.
@@ -95,32 +95,19 @@ mukey.wcs <- function(
     stop("package 'terra' is required", call. = FALSE)
   }
   
-  # 
-  # 
-  # # lookup native CRS
-  # if (db %in% .conusGrids) {
-  #   # CONUS
-  #   .crs <- 'EPSG:5070'
-  #   .grid <- terra::rast(nrows = 97053, ncols = 153996, crs = .crs, 
-  #                        extent = terra::ext(-2356125, 2263755, 260985, 3172575))
-  # } else if (db == 'pr_ssurgo') {
-  #   # PR
-  #   .crs <- 'EPSG:32161'
-  #   .grid <- terra::rast(nrows = 2229, ncols = 9608, crs = .crs, 
-  #                        extent = terra::ext(39905, 328145, 208815, 275685))
-  # } else if (db == 'hi_ssurgo') {
-  #   # HI
-  #   .crs <- 'EPSG:6628'
-  #   .grid <- terra::rast(nrows = 12441, ncols = 17193, crs = .crs, 
-  #                        extent = terra::ext(56992, 572782, 8585, 381815))
-  # }
-  
   # sanity check: aoi specification
   if (!inherits(aoi, c('list', 'Spatial', 'sf', 'sfc', 'bbox', 'RasterLayer', 'SpatRaster', 'SpatVector'))) { 
     stop('invalid `aoi` specification', call. = FALSE)
   }
   
-  # prepare WCS details
+  # try loading WCS specifications from SoilWeb
+  .mukey.spec <- try(fromJSON('https://casoilresource.lawr.ucdavis.edu/wcs/mukey-grids.json'), silent = TRUE)
+  
+  if(inherits(.mukey.spec, 'try-error')) {
+    stop('WCS spec not available', call. = FALSE)
+  }
+  
+  # subset to specific database
   # list-lookup is lower-case
   var.spec <- .mukey.spec[[db]]
   
@@ -143,7 +130,6 @@ mukey.wcs <- function(
   # prepare AOI in native CRS
   wcs.geom <- .prepare_AOI(obj = aoi, res = res, native_crs = var.spec$crs)
   
-  ## TODO: investigate why
   # sanity check: a 1x1 pixel request to WCS results in a corrupt GeoTiff 
   if (wcs.geom$width == 1 && wcs.geom$height == 1) {
     stop('WCS requests for a 1x1 pixel image are not supported, try a smaller resolution', call. = FALSE)
@@ -168,7 +154,7 @@ mukey.wcs <- function(
   
   # base URL + parameters
   base.url <- 'http://casoilresource.lawr.ucdavis.edu/cgi-bin/mapserv?'
-  service.url <- 'map=/data1/website/wcs/mukey-grids.map&SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage'
+  service.url <- 'map=mukey-wcs&SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage'
   
   # unpack BBOX for WCS 2.0
   xmin <- wcs.geom$bbox[1]

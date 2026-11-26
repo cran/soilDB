@@ -6,11 +6,14 @@
 \usage{
 createSSURGO(
   filename = NULL,
-  exdir,
+  exdir = NULL,
   conn = NULL,
   pattern = NULL,
   include_spatial = TRUE,
   include_tabular = TRUE,
+  include_raster = FALSE,
+  LAPPLY.FUN = lapply,
+  LAPPLY.FUN.ARGS = NULL,
   dissolve_field = NULL,
   maxruledepth = 0,
   overwrite = FALSE,
@@ -19,7 +22,13 @@ createSSURGO(
   sep = "|",
   na.strings = c("", "NA"),
   quote = "",
+  fiscal_year = NULL,
+  template = NULL,
+  touches = FALSE,
+  grid_alignment = c("gssurgo", "target_aligned", "nlcd"),
+  resolution_m = 10,
   quiet = TRUE,
+  areasymbols = NULL,
   ...
 )
 }
@@ -27,8 +36,8 @@ createSSURGO(
 \item{filename}{\emph{character}. Output file name (e.g. \code{'db.sqlite'} or \code{'db.gpkg'}). Only used when
 \code{con} is not specified by the user.}
 
-\item{exdir}{\emph{character}. Path containing containing input SSURGO spatial (.shp) and tabular
-(.txt) files, downloaded and extracted by \code{downloadSSURGO()} or similar.}
+\item{exdir}{\emph{character}. Path containing input SSURGO spatial (.shp) and tabular
+(.txt) files, downloaded and extracted by \code{downloadSSURGO()} or similar. Default: \code{NULL} selects the most recent fiscal-year cache directory.}
 
 \item{conn}{A \emph{DBIConnection} object. Default is a \code{SQLiteConnection} used for writing .sqlite or
 .gpkg files. Alternate options are any DBI connection types. When \code{include_spatial=TRUE}, the
@@ -46,6 +55,17 @@ Default: \code{TRUE} inserts all tabular tables. If \code{include_tabular} is a 
 containing table names, only that set are written to file. e.g. \code{include_tabular=c("mapunit", "muaggatt")} writes only the \code{mapunit} and \code{muaggatt} tables. Note that special feature
 descriptions are stored in table \code{"featdesc"} and metadata for each soil survey area are stored
 in \code{"soil_metadata"} tables.}
+
+\item{include_raster}{\emph{logical}. Generate MUKEY GeoTIFF rasters for each SSA?
+Default: \code{FALSE} does not create raster outputs. Set to \code{TRUE} to create georeferenced rasters cached in
+\code{soilDB_user_dir("cache", "WSS", ...)} and output a combined/copied raster matching \code{filename}.
+Requires \code{terra} package.}
+
+\item{LAPPLY.FUN}{\emph{function}. \code{lapply()}-like function to use for iteration during rasterization
+phase. Only used if \code{include_raster=TRUE}. This allows for the rasterization operations to be run
+in parallel instead of sequential, custom progress reporting, or similar.}
+
+\item{LAPPLY.FUN.ARGS}{\emph{list}. Optional list of additional arguments to pass to \code{LAPPLY.FUN}.}
 
 \item{dissolve_field}{\emph{character}. Dissolve geometries to create MULTIPOLYGON features? Column
 name specified is the grouping variable. Default: \code{NULL} does no aggregation, giving 1
@@ -67,7 +87,32 @@ only shallowest ratings for smaller database size.}
 
 \item{quote}{\emph{character}. Passed to \code{data.table::fread()}. Default: \code{""}}
 
+\item{fiscal_year}{\emph{character}. Optional fiscal year label for cache organization (e.g., \code{'FY2024'},
+\code{'FY26'}). If \code{NULL}, auto-detect from sacatalog saverest date. Allows organizing rasters by official
+release year or custom labels. Only used if \code{include_raster=TRUE}.}
+
+\item{template}{Optional \code{SpatRaster} template defining a common target CRS and grid, including
+cell size, for all selected SSAs. Use a template when the selection spans regional CRSs or
+when a geographic CRS is needed. If \code{NULL} (default), creates a standard grid at \code{resolution_m}
+in the regional standard CRS (EPSG:5070 for CONUS, EPSG:3338 for AK, EPSG:6628 for HI,
+EPSG:32161 for PR/VI, EPSG:4326 for Pacific Islands) with bounds snapped according to \code{grid_alignment}.}
+
+\item{touches}{\emph{logical}. If \code{TRUE}, all cells touched by polygon boundaries are rasterized. Default
+\code{FALSE} rasterizes only cells whose centroids fall within polygons.}
+
+\item{grid_alignment}{\emph{character}. Grid alignment mode when \code{template = NULL}. Use
+\code{"gssurgo"} (default), \code{"target_aligned"}, or \code{"nlcd"}. The GSSURGO mode uses a
+half-cell origin matching official USDA-NRCS products;
+target-aligned uses a zero origin; and NLCD uses the canonical WGS84 Albers
+origin anchor \verb{(-2415585, 3314805)}. A supplied \code{template} takes precedence.}
+
+\item{resolution_m}{\emph{numeric}. Finite positive raster cell size in meters when \code{template = NULL}
+and the regional CRS is projected (default: \code{10}). Meter-based rasterization with a geographic
+regional CRS requires an explicit \code{template}.}
+
 \item{quiet}{\emph{logical}. Suppress messages and other output from database read/write operations?}
+
+\item{areasymbols}{\emph{character}. Optional character vector of soil survey area symbols (e.g. \code{c("CA067", "CA077")}) used to subset the folders/files within \code{exdir} to process. Default \code{NULL} processes all SSURGO exports found in \code{exdir}.}
 
 \item{...}{Additional arguments passed to \code{sf::write_sf()} for writing spatial layers.}
 }
@@ -86,6 +131,20 @@ The following database types are tested and fully supported:
 In theory any other DBI-compatible data source can be used for output. See \code{conn} argument. If
 you encounter issues using specific DBI connection types, please report in the soilDB issue
 tracker.
+
+When \code{include_raster=TRUE}, common resolutions include 10m, 30m, 300m, and 900m; any positive
+resolution can be requested. Custom \code{SpatRaster} templates can be supplied for arbitrary grids.
+The alignment modes are
+intentional: \code{gssurgo} matches official USDA-NRCS products, \code{target_aligned} follows
+zero-origin GDAL-style alignment, and \code{nlcd} uses the canonical WGS84 Albers origin. These
+choices support interoperability with federal raster products including NLCD, CDL, USGS 3DEP,
+and gNATSGO. A supplied template defines a common CRS and grid for all selected SSAs. Without
+a template, selected SSAs must share a regional CRS. The Pacific Island default CRS (EPSG:4326)
+is geographic, so meter-based rasterization there requires an explicit template. Raster output
+uses \code{NAflag = 0}; MUKEY zero is reserved as NoData.
+
+A single SSURGO MUKEY per cell may be misleading at resolutions greater than 90 meters.
+A warning is issued for recognized SSURGO area symbols when the output grid exceeds this resolution.
 }
 \examples{
 \dontrun{

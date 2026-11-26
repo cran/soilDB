@@ -12,7 +12,7 @@
 
 
 
-<title>Local Soil Survey Geographic (SSURGO) Databases</title>
+<title>Local SSURGO Databases</title>
 
 <script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
 // be compatible with the behavior of Pandoc < 2.8).
@@ -337,8 +337,7 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 
 
-<h1 class="title toc-ignore">Local Soil Survey Geographic (SSURGO)
-Databases</h1>
+<h1 class="title toc-ignore">Local SSURGO Databases</h1>
 
 
 
@@ -369,7 +368,9 @@ query your local database instead.</p>
 <h2>Download SSURGO Data</h2>
 <p><code>downloadSSURGO()</code> will download the official SSURGO data
 from Web Soil Survey for the specified <code>areasymbol</code> and
-return the path to the ZIP archives.</p>
+return the path to the ZIP archives. If you omit <code>destdir</code>,
+the ZIPs are stored in the persistent soilDB Web Soil Survey cache
+instead of a temporary directory.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(soilDB)</span>
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>gpkg_dir <span class="ot">&lt;-</span> <span class="fu">tempdir</span>()</span>
@@ -394,12 +395,21 @@ Catalog) table can be used.</p>
 interest.</p>
 <p>We specify <code>destdir</code> as the destination directory to
 download area-specific ZIP files.</p>
-<p>If unspecified, <code>exdir,</code>the directory the ZIP files get
+<p>If unspecified, <code>exdir</code>, the directory the ZIP files get
 extracted to, is the same as <code>destdir</code>. If you want to keep
 the ZIP files and extracted data, set <code>destdir</code>. If you only
-want the extracted data, set <code>exdir</code>. If you want both to be
-kept only temporarily in order to create a new database, leave
-<code>destdir</code> as the default (<code>tempdir()</code>).</p>
+want the extracted data, set <code>exdir</code>. If you want the ZIPs to
+live in the persistent cache, leave <code>destdir</code> unspecified and
+use <code>list_WSS_cache()</code> or <code>clear_WSS_cache()</code> to
+inspect or clean cached ZIPs later. The cache policy keeps template and
+non-template ZIPs separate and organizes them by fiscal year. Set
+<code>force = TRUE</code> when you want to redownload even if a cached
+ZIP is fresh.</p>
+<p>The cache is organized by fiscal year, so older ZIPs can remain
+available for history until you remove them manually.</p>
+<p>In this example we keep <code>destdir</code> explicit so the ZIPs and
+extracted files stay together, but the default cache path is used
+whenever <code>destdir</code> is omitted.</p>
 </div>
 <div id="create-a-local-ssurgo-database" class="section level2">
 <h2>Create a Local SSURGO Database</h2>

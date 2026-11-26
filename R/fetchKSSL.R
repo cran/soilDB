@@ -46,7 +46,7 @@
 .getExtended_SoilWeb <- function(f) {
 
   # KSSL geochem, XRD, glass
-  x <- URLencode(paste0('https://soilmap2-1.lawr.ucdavis.edu/soil_web/kssl/query.php?gzip=1&format=json&what=extended', f))
+  x <- URLencode(paste0('https://casoilresource.lawr.ucdavis.edu/soil_web/kssl/query.php?gzip=1&format=json&what=extended', f))
 
   # list of dataframe objects; note: missing data are returned as FALSE
   ext <-  .soilDB_curl_get_JSON(x, gzip = TRUE, quiet = TRUE)
@@ -59,7 +59,7 @@
 .getMorphologic_SoilWeb <- function(f) {
 
   # NASIS morphology
-  x <- URLencode(paste0('https://soilmap2-1.lawr.ucdavis.edu/soil_web/kssl/query.php?gzip=1&format=json&what=nasis_morphologic', f))
+  x <- URLencode(paste0('https://casoilresource.lawr.ucdavis.edu/soil_web/kssl/query.php?gzip=1&format=json&what=nasis_morphologic', f))
 
   # list of dataframe objects; note: missing data are returned as FALSE
   m <- .soilDB_curl_get_JSON(x, gzip = TRUE, quiet = TRUE)
@@ -73,7 +73,7 @@
 .getKSSL_SoilWeb <- function(f) {
 
   # KSSL site + horizon
-  x <- URLencode(paste0('https://soilmap2-1.lawr.ucdavis.edu/soil_web/kssl/query.php?gzip=1&format=json&what=site_hz', f))
+  x <- URLencode(paste0('https://casoilresource.lawr.ucdavis.edu/soil_web/kssl/query.php?gzip=1&format=json&what=site_hz', f))
 
   # list of dataframe objects; note: missing data are returned as FALSE
   site_hz <- .soilDB_curl_get_JSON(x, gzip = TRUE, quiet = TRUE)
@@ -92,7 +92,7 @@
 
 
 # single record getter function, called by new vectorized interface
-.fetchSingle_KSSL <- function(f, returnMorphologicData=FALSE, returnGeochemicalData=FALSE, simplifyColors=FALSE) {
+.fetchSingle_KSSL <- function(f, returnMorphologicData = FALSE, returnGeochemicalData = FALSE, simplifyColors = FALSE) {
   
   if (!requireNamespace("aqp")) {
     stop("package 'aqp' is required", call. = FALSE)
@@ -233,7 +233,7 @@
 #' the link below for the live data.
 #' @author D.E. Beaudette and A.G. Brown
 #' @seealso \code{\link{fetchOSD}}
-#' @references National Cooperative Soil Survey Soil Characterization Database: <https://ncsslabdatamart.sc.egov.usda.gov/>.
+#' @references National Cooperative Soil Survey Soil Characterization Database: `https://ncsslabdatamart.sc.egov.usda.gov/`
 #' @keywords utilities
 #' @examplesIf curl::has_internet() && requireNamespace("httr", quietly = TRUE) && requireNamespace("aqp", quietly = TRUE) && as.logical(Sys.getenv("R_SOILDB_SKIP_LONG_EXAMPLES", unset = TRUE))
 #' \donttest{
@@ -264,10 +264,10 @@
 #' }
 #'
 #' @export fetchKSSL
-fetchKSSL <- function(series=NA, bbox=NA, mlra=NA, pedlabsampnum=NA, pedon_id=NA, pedon_key=NA, returnMorphologicData=FALSE, returnGeochemicalData=FALSE, simplifyColors=FALSE, progress=TRUE) {
+fetchKSSL <- function(series = NA, bbox = NA, mlra = NA, pedlabsampnum = NA, pedon_id = NA, pedon_key = NA, returnMorphologicData = FALSE, returnGeochemicalData = FALSE, simplifyColors = FALSE, progress = TRUE) {
 
-  if(!requireNamespace('jsonlite', quietly=TRUE)){
-    stop('please install the `jsonlite` packages', call.=FALSE)
+  if(!requireNamespace('jsonlite', quietly = TRUE)){
+    stop('please install the `jsonlite` packages', call. = FALSE)
   }
   
   if (!requireNamespace("aqp")) {
